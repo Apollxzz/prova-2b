@@ -1,6 +1,7 @@
 import { View, Text, ScrollView, TextInput, TouchableOpacity, Image, Alert } from 'react-native';
 import Estilos from './Style/Estilos';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { Divider } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -30,13 +31,16 @@ export default function Galeria({ usuarioLogado }) {
       }));
       setImagens(formatados);
     } catch (erro) {
-      Alert.alert('Erro', 'Não foi possível carregar os pets do banco.');
+      console.error('ERRO AO CARREGAR PETS:', erro);
+      Alert.alert('Erro ao carregar', erro?.message || String(erro));
     }
   }, []);
 
-  useEffect(() => {
-    carregarPets();
-  }, [carregarPets]);
+  useFocusEffect(
+    useCallback(() => {
+      carregarPets();
+    }, [carregarPets])
+  );
 
   const abrirCamera = async () => {
     const permissao = await ImagePicker.requestCameraPermissionsAsync();
@@ -78,16 +82,16 @@ export default function Galeria({ usuarioLogado }) {
   };
 
   const adicionarPet = async () => {
-    if (!novoNome || !novoLocal || !novoFone) {
+    if (!novoNome.trim() || !novoLocal.trim() || !novoFone.trim()) {
       Alert.alert('Atenção', 'Por favor, preencha todos os campos!');
       return;
     }
 
     try {
       await inserirPetBanco({
-        nome: novoNome,
-        local: novoLocal,
-        fone: novoFone,
+        nome: novoNome.trim(),
+        local: novoLocal.trim(),
+        fone: novoFone.trim(),
         fotoUri: fotoCamera ? fotoCamera.uri : null,
         usuarioId: usuarioLogado ? usuarioLogado.id : null,
       });
@@ -99,7 +103,8 @@ export default function Galeria({ usuarioLogado }) {
       setFotoCamera(null);
       setExibirForm(false);
     } catch (erro) {
-      Alert.alert('Erro', 'Não foi possível salvar o pet no banco.');
+      console.error('ERRO AO INSERIR PET:', erro);
+      Alert.alert('Erro ao salvar', erro?.message || String(erro));
     }
   };
 

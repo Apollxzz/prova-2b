@@ -24,6 +24,13 @@ export async function iniciarBancoPets() {
       FOREIGN KEY (usuario_id) REFERENCES usuarios (id) ON DELETE SET NULL
     );
   `);
+
+  const colunas = await db.getAllAsync('PRAGMA table_info(pets_localizados);');
+  const temUsuarioId = colunas.some((col) => col.name === 'usuario_id');
+
+  if (!temUsuarioId) {
+    await db.execAsync('ALTER TABLE pets_localizados ADD COLUMN usuario_id INTEGER;');
+  }
 }
 
 export async function cadastrarUsuario({ nome, email, senha, telefone }) {
