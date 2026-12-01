@@ -1,10 +1,11 @@
-import { View, Text, ScrollView, TextInput, TouchableOpacity, StyleSheet, Image, Alert } from 'react-native';
-import Estilos from './Style/Estilos'; 
-import { useState } from 'react';
+import { View, Text, ScrollView, TextInput, TouchableOpacity, Image, Alert } from 'react-native';
+import Estilos from './Style/Estilos';
+import { useState, useEffect } from 'react';
 import { Divider } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import ImagemGaleria from './imagemgaleria';
+import { listarPetsBanco, inserirPetBanco } from './bancopets';
 
 const dadosIniciais = [];
 
@@ -17,6 +18,25 @@ export default function Galeria() {
   const [novoLocal, setNovoLocal] = useState("");
   const [novoFone, setNovoFone] = useState("");
   const [fotoCamera, setFotoCamera] = useState(null);
+
+  const carregarPets = async () => {
+    try {
+      const registros = await listarPetsBanco();
+      const formatados = registros.map((pet) => ({
+        nome: pet.nome,
+        local: pet.local,
+        fone: pet.fone,
+        imagem: pet.foto_uri ? { uri: pet.foto_uri } : require("./caramelo.jpeg"),
+      }));
+      setImagens(formatados);
+    } catch (erro) {
+      Alert.alert("Erro", "Não foi possível carregar os pets do banco.");
+    }
+  };
+
+  useEffect(() => {
+    carregarPets();
+  }, []);
 
   const abrirCamera = async () => {
     const permissao = await ImagePicker.requestCameraPermissionsAsync();
@@ -37,28 +57,52 @@ export default function Galeria() {
     }
   };
 
-  const adicionarPet = () => {
+  const escolherDaGaleria = async () => {
+    const permissao = await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+    if (permissao.granted === false) {
+      Alert.alert("Permissão necessária", "Você precisa permitir o acesso à galeria para escolher uma foto do pet.");
+      return;
+    }
+
+    const resultado = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [4, 4],
+      quality: 0.7,
+    });
+
+    if (!resultado.canceled) {
+      setFotoCamera({ uri: resultado.assets[0].uri });
+    }
+  };
+
+  const adicionarPet = async () => {
     if (!novoNome || !novoLocal || !novoFone) {
       Alert.alert("Atenção", "Por favor, preencha todos os campos!");
       return;
     }
 
-    const novoItem = {
-      nome: novoNome,
-      local: novoLocal,
-      fone: novoFone,
-      imagem: fotoCamera ? fotoCamera : require("./caramelo.jpeg")
-    };
+    try {
+      await inserirPetBanco({
+        nome: novoNome,
+        local: novoLocal,
+        fone: novoFone,
+        fotoUri: fotoCamera ? fotoCamera.uri : null,
+      });
 
-    setImagens([novoItem, ...imagens]);
-    setNovoNome("");
-    setNovoLocal("");
-    setNovoFone("");
-    setFotoCamera(null);
-    setExibirForm(false);
+      await carregarPets();
+      setNovoNome("");
+      setNovoLocal("");
+      setNovoFone("");
+      setFotoCamera(null);
+      setExibirForm(false);
+    } catch (erro) {
+      Alert.alert("Erro", "Não foi possível salvar o pet no banco.");
+    }
   };
 
-  const imagensFiltradas = imagens.filter(item => 
+  const imagensFiltradas = imagens.filter(item =>
     item.nome.toLowerCase().includes(busca.toLowerCase()) ||
     item.local.toLowerCase().includes(busca.toLowerCase())
   );
@@ -71,29 +115,36 @@ export default function Galeria() {
 
       <Divider style={Estilos.divisor} />
 
-      <TouchableOpacity 
-        style={styles.botaoAdicionar} 
+      <TouchableOpacity
+        style={Estilos.botaoAdicionar}
         onPress={() => setExibirForm(!exibirForm)}
       >
         <Ionicons name={exibirForm ? "close-circle-outline" : "add-circle-outline"} size={22} color="#FFF" />
-        <Text style={styles.textoBotaoAdicionar}>
+        <Text style={Estilos.textoBotaoAdicionar}>
           {exibirForm ? "Cancelar Cadastro" : "Cadastrar Pet Perdido / Achado"}
         </Text>
       </TouchableOpacity>
 
       {exibirForm && (
-        <View style={styles.containerForm}>
-          <Text style={styles.tituloForm}>Novo Registro</Text>
+        <View style={Estilos.containerForm}>
+          <Text style={Estilos.tituloForm}>Novo Registro</Text>
 
-          <TouchableOpacity style={styles.botaoCamera} onPress={abrirCamera}>
+          <TouchableOpacity style={Estilos.botaoCamera} onPress={abrirCamera}>
             <Ionicons name="camera" size={24} color="#F28322" />
-            <Text style={styles.textoBotaoCamera}>
+            <Text style={Estilos.textoBotaoCamera}>
               {fotoCamera ? "Tirar Outra Foto" : "Abrir Câmera e Tirar Foto"}
             </Text>
           </TouchableOpacity>
 
+          <TouchableOpacity style={Estilos.botaoCamera} onPress={escolherDaGaleria}>
+            <Ionicons name="images" size={24} color="#F28322" />
+            <Text style={Estilos.textoBotaoCamera}>
+              {fotoCamera ? "Escolher Outra da Galeria" : "Escolher Foto da Galeria"}
+            </Text>
+          </TouchableOpacity>
+
           {fotoCamera && (
-            <Image source={fotoCamera} style={styles.previewFoto} />
+            <Image source={fotoCamera} style={Estilos.previewFoto} />
           )}
 
           <TextInput
@@ -116,8 +167,8 @@ export default function Galeria() {
             keyboardType="phone-pad"
           />
 
-          <TouchableOpacity style={styles.botaoSalvar} onPress={adicionarPet}>
-            <Text style={styles.textoBotaoSalvar}>Publicar na Galeria</Text>
+          <TouchableOpacity style={Estilos.botaoSalvar} onPress={adicionarPet}>
+            <Text style={Estilos.textoBotaoSalvar}>Publicar na Galeria</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -149,79 +200,3 @@ export default function Galeria() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  botaoAdicionar: {
-    flexDirection: 'row',
-    backgroundColor: "#F28322",
-    marginHorizontal: 15,
-    padding: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-    elevation: 3,
-    gap: 8,
-  },
-  textoBotaoAdicionar: {
-    color: "#FFFFFF",
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
-  containerForm: {
-    backgroundColor: "#FFFFFF",
-    marginHorizontal: 15,
-    marginVertical: 10,
-    padding: 15,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#F28322",
-    elevation: 4,
-  },
-  tituloForm: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 12,
-    textAlign: 'center',
-    color: '#2D2D2D',
-  },
-  botaoCamera: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFF5EC',
-    borderWidth: 1.5,
-    borderColor: '#F28322',
-    borderStyle: 'dashed',
-    borderRadius: 12,
-    padding: 14,
-    marginHorizontal: 15,
-    marginBottom: 10,
-    gap: 10,
-  },
-  textoBotaoCamera: {
-    color: '#F28322',
-    fontWeight: 'bold',
-    fontSize: 15,
-  },
-  previewFoto: {
-    width: 120,
-    height: 120,
-    borderRadius: 12,
-    alignSelf: 'center',
-    marginVertical: 10,
-  },
-  botaoSalvar: {
-    backgroundColor: "#2D2D2D",
-    padding: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginHorizontal: 15,
-    marginTop: 10,
-  },
-  textoBotaoSalvar: {
-    color: "#FFFFFF",
-    fontWeight: 'bold',
-    fontSize: 16,
-  }
-});
