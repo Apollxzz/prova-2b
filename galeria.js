@@ -1,6 +1,6 @@
 import { View, Text, ScrollView, TextInput, TouchableOpacity, Image, Alert } from 'react-native';
 import Estilos from './Style/Estilos';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Divider } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -9,40 +9,40 @@ import { listarPetsBanco, inserirPetBanco } from './bancopets';
 
 const dadosIniciais = [];
 
-export default function Galeria() {
+export default function Galeria({ usuarioLogado }) {
   const [imagens, setImagens] = useState(dadosIniciais);
-  const [busca, setBusca] = useState("");
+  const [busca, setBusca] = useState('');
   const [exibirForm, setExibirForm] = useState(false);
 
-  const [novoNome, setNovoNome] = useState("");
-  const [novoLocal, setNovoLocal] = useState("");
-  const [novoFone, setNovoFone] = useState("");
+  const [novoNome, setNovoNome] = useState('');
+  const [novoLocal, setNovoLocal] = useState('');
+  const [novoFone, setNovoFone] = useState('');
   const [fotoCamera, setFotoCamera] = useState(null);
 
-  const carregarPets = async () => {
+  const carregarPets = useCallback(async () => {
     try {
       const registros = await listarPetsBanco();
       const formatados = registros.map((pet) => ({
         nome: pet.nome,
         local: pet.local,
         fone: pet.fone,
-        imagem: pet.foto_uri ? { uri: pet.foto_uri } : require("./caramelo.jpeg"),
+        imagem: pet.foto_uri ? { uri: pet.foto_uri } : require('./caramelo.jpeg'),
       }));
       setImagens(formatados);
     } catch (erro) {
-      Alert.alert("Erro", "Não foi possível carregar os pets do banco.");
+      Alert.alert('Erro', 'Não foi possível carregar os pets do banco.');
     }
-  };
+  }, []);
 
   useEffect(() => {
     carregarPets();
-  }, []);
+  }, [carregarPets]);
 
   const abrirCamera = async () => {
     const permissao = await ImagePicker.requestCameraPermissionsAsync();
 
     if (permissao.granted === false) {
-      Alert.alert("Permissão necessária", "Você precisa permitir o acesso à câmera para tirar fotos do pet.");
+      Alert.alert('Permissão necessária', 'Você precisa permitir o acesso à câmera para tirar fotos do pet.');
       return;
     }
 
@@ -61,7 +61,7 @@ export default function Galeria() {
     const permissao = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (permissao.granted === false) {
-      Alert.alert("Permissão necessária", "Você precisa permitir o acesso à galeria para escolher uma foto do pet.");
+      Alert.alert('Permissão necessária', 'Você precisa permitir o acesso à galeria para escolher uma foto do pet.');
       return;
     }
 
@@ -79,7 +79,7 @@ export default function Galeria() {
 
   const adicionarPet = async () => {
     if (!novoNome || !novoLocal || !novoFone) {
-      Alert.alert("Atenção", "Por favor, preencha todos os campos!");
+      Alert.alert('Atenção', 'Por favor, preencha todos os campos!');
       return;
     }
 
@@ -89,22 +89,24 @@ export default function Galeria() {
         local: novoLocal,
         fone: novoFone,
         fotoUri: fotoCamera ? fotoCamera.uri : null,
+        usuarioId: usuarioLogado ? usuarioLogado.id : null,
       });
 
       await carregarPets();
-      setNovoNome("");
-      setNovoLocal("");
-      setNovoFone("");
+      setNovoNome('');
+      setNovoLocal('');
+      setNovoFone('');
       setFotoCamera(null);
       setExibirForm(false);
     } catch (erro) {
-      Alert.alert("Erro", "Não foi possível salvar o pet no banco.");
+      Alert.alert('Erro', 'Não foi possível salvar o pet no banco.');
     }
   };
 
-  const imagensFiltradas = imagens.filter(item =>
-    item.nome.toLowerCase().includes(busca.toLowerCase()) ||
-    item.local.toLowerCase().includes(busca.toLowerCase())
+  const imagensFiltradas = imagens.filter(
+    (item) =>
+      item.nome.toLowerCase().includes(busca.toLowerCase()) ||
+      item.local.toLowerCase().includes(busca.toLowerCase())
   );
 
   return (
@@ -119,9 +121,9 @@ export default function Galeria() {
         style={Estilos.botaoAdicionar}
         onPress={() => setExibirForm(!exibirForm)}
       >
-        <Ionicons name={exibirForm ? "close-circle-outline" : "add-circle-outline"} size={22} color="#FFF" />
+        <Ionicons name={exibirForm ? 'close-circle-outline' : 'add-circle-outline'} size={22} color="#FFF" />
         <Text style={Estilos.textoBotaoAdicionar}>
-          {exibirForm ? "Cancelar Cadastro" : "Cadastrar Pet Perdido / Achado"}
+          {exibirForm ? 'Cancelar Cadastro' : 'Cadastrar Pet Perdido / Achado'}
         </Text>
       </TouchableOpacity>
 
@@ -132,14 +134,14 @@ export default function Galeria() {
           <TouchableOpacity style={Estilos.botaoCamera} onPress={abrirCamera}>
             <Ionicons name="camera" size={24} color="#F28322" />
             <Text style={Estilos.textoBotaoCamera}>
-              {fotoCamera ? "Tirar Outra Foto" : "Abrir Câmera e Tirar Foto"}
+              {fotoCamera ? 'Tirar Outra Foto' : 'Abrir Câmera e Tirar Foto'}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={Estilos.botaoCamera} onPress={escolherDaGaleria}>
             <Ionicons name="images" size={24} color="#F28322" />
             <Text style={Estilos.textoBotaoCamera}>
-              {fotoCamera ? "Escolher Outra da Galeria" : "Escolher Foto da Galeria"}
+              {fotoCamera ? 'Escolher Outra da Galeria' : 'Escolher Foto da Galeria'}
             </Text>
           </TouchableOpacity>
 
